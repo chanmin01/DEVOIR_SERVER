@@ -219,4 +219,44 @@ class RagDocumentPolicyTest {
                 )
         );
     }
+
+    @Test
+    void dotSegmentsProduceSameSourceIdentity() {
+        String expected =
+                "https://www.navercorp.com/news/item";
+
+        for (String url : new String[]{
+                "https://www.navercorp.com/news/item",
+                "https://www.navercorp.com/news/./item",
+                "https://www.navercorp.com/news/../news/item"
+        }) {
+            String normalized = RagDocumentPolicy.normalizeUrl(
+                    RagCompany.NAVER,
+                    url
+            );
+
+            assertEquals(expected, normalized);
+
+            assertEquals(
+                    RagDocumentPolicy.urlHash(expected),
+                    RagDocumentPolicy.urlHash(normalized)
+            );
+        }
+    }
+
+    @Test
+    void normalizesPathWithoutChangingRawQuery() {
+        String normalized = RagDocumentPolicy.normalizeUrl(
+                RagCompany.NAVER,
+                "https://www.navercorp.com/news/../news/./item"
+                        + "?next=%2Fhome%3Fx%3D1%26y%3D2&lang=ko"
+                        + "#section"
+        );
+
+        assertEquals(
+                "https://www.navercorp.com/news/item"
+                        + "?next=%2Fhome%3Fx%3D1%26y%3D2&lang=ko",
+                normalized
+        );
+    }
 }

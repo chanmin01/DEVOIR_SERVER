@@ -107,7 +107,7 @@ public final class RagDocumentPolicy {
                 throw new IllegalArgumentException();
             }
 
-            String path = uri.getRawPath();
+            String path = uri.normalize().getRawPath();
             String query = uri.getRawQuery();
 
             String normalized = URI.create(

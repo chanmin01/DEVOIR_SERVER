@@ -45,6 +45,8 @@ jobs:
             --document-name "AWS-RunShellScript" \
             --comment "Deploy benly-backend" \
             --parameters '{"commands":[
+              "RAG_ADMIN_USER_IDS=$(aws ssm get-parameter --name /benly/prod/rag-admin-user-ids --query Parameter.Value --output text --region ap-northeast-2) || exit 1",
+              "printf \"%s\" \"$RAG_ADMIN_USER_IDS\" | grep -Eq \"^[1-9][0-9]*(,[1-9][0-9]*)*$\" || { echo \"RAG 운영자 ID 설정을 확인해주세요.\"; exit 1; }",
               "aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin 421085493505.dkr.ecr.ap-northeast-2.amazonaws.com",
               "docker pull 421085493505.dkr.ecr.ap-northeast-2.amazonaws.com/benly-backend:latest",
               "docker image prune -f",
@@ -59,7 +61,7 @@ jobs:
               "OPENAI_API_KEY=$(aws ssm get-parameter --name /benly/prod/openai-api-key --with-decryption --query Parameter.Value --output text --region ap-northeast-2)",
               "KAKAO_ADMIN_KEY=$(aws ssm get-parameter --name /benly/prod/kakao-admin-key --with-decryption --query Parameter.Value --output text --region ap-northeast-2)",
               "GOOGLE_TTS_CREDENTIALS=$(aws ssm get-parameter --name /benly/prod/google-tts-credentials --with-decryption --query Parameter.Value --output text --region ap-northeast-2)",
-              "docker run -d -p 8080:8080 --name benly --log-driver=awslogs -e SPRING_PROFILES_ACTIVE=prod --log-opt awslogs-region=ap-northeast-2 --log-opt awslogs-group=/benly/prod/app --log-opt awslogs-create-group=true --log-opt awslogs-stream=benly -e JWT_SECRET=\"$JWT_SECRET\" -e DB_URL=\"$DB_URL\" -e DB_PASSWORD=\"$DB_PASSWORD\" -e KAKAO_CLIENT_ID=\"$KAKAO_CLIENT_ID\" -e S3_BUCKET=\"$S3_BUCKET\" -e CLAUDE_API_KEY=\"$CLAUDE_API_KEY\" -e OPENAI_API_KEY=\"$OPENAI_API_KEY\" -e KAKAO_ADMIN_KEY=\"$KAKAO_ADMIN_KEY\" -e GOOGLE_TTS_CREDENTIALS=\"$GOOGLE_TTS_CREDENTIALS\" 421085493505.dkr.ecr.ap-northeast-2.amazonaws.com/benly-backend:latest"
+              "docker run -d -p 8080:8080 --name benly --log-driver=awslogs -e SPRING_PROFILES_ACTIVE=prod --log-opt awslogs-region=ap-northeast-2 --log-opt awslogs-group=/benly/prod/app --log-opt awslogs-create-group=true --log-opt awslogs-stream=benly -e JWT_SECRET=\"$JWT_SECRET\" -e DB_URL=\"$DB_URL\" -e DB_PASSWORD=\"$DB_PASSWORD\" -e KAKAO_CLIENT_ID=\"$KAKAO_CLIENT_ID\" -e S3_BUCKET=\"$S3_BUCKET\" -e CLAUDE_API_KEY=\"$CLAUDE_API_KEY\" -e OPENAI_API_KEY=\"$OPENAI_API_KEY\" -e KAKAO_ADMIN_KEY=\"$KAKAO_ADMIN_KEY\" -e RAG_ADMIN_USER_IDS=\"$RAG_ADMIN_USER_IDS\" -e GOOGLE_TTS_CREDENTIALS=\"$GOOGLE_TTS_CREDENTIALS\" 421085493505.dkr.ecr.ap-northeast-2.amazonaws.com/benly-backend:latest"
             ]}' \
             --region ap-northeast-2 \
             --query "Command.CommandId" --output text)
@@ -72,6 +74,7 @@ jobs:
             --region ap-northeast-2 || true
 
           echo "===== Execution Result ====="
+
           aws ssm get-command-invocation \
             --command-id "$COMMAND_ID" \
             --instance-id ${{ secrets.EC2_INSTANCE_ID }} \
@@ -89,4 +92,5 @@ jobs:
             echo "Deploy failed with status: $STATUS"
             exit 1
           fi
+
           echo "Deploy succeeded"
