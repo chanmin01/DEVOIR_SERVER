@@ -1,7 +1,8 @@
 package com.benly.pt.entity;
 
 public enum PtOperationKind {
-    GENERATE_QUESTION(90),
+
+    GENERATE_QUESTION(180),
     PRESENTATION_AUDIO(180),
     ANSWER_AUDIO(180);
 

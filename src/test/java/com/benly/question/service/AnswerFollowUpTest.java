@@ -10,6 +10,7 @@ import com.benly.question.entity.Answer;
 import com.benly.question.entity.AnswerType;
 import com.benly.question.entity.NextActionType;
 import com.benly.question.entity.Question;
+import com.benly.rag.service.RagInterviewService;
 import com.benly.session.entity.Session;
 import com.benly.session.entity.SessionStatus;
 import com.benly.user.entity.User;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.verify;
 @MockitoSettings(strictness = Strictness.LENIENT) // 불필요한 스터빙 에러 방지
 class AnswerFollowUpTest {
 
+    @Mock private RagInterviewService ragInterviewService;
     @Mock private ClaudeClient claudeClient;
     @Mock private WhisperClient whisperClient;
     @Mock private AnswerCommandService answerCommandService;

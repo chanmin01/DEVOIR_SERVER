@@ -1,88 +1,208 @@
 package com.benly.session.controller;
 
-
-import com.benly.pt.repository.PtSessionRepository;
+import com.benly.auth.jwt.JwtAuthenticationEntryPoint;
+import com.benly.auth.jwt.JwtProvider;
+import com.benly.global.config.JacksonConfig;
+import com.benly.global.config.JwtAccessDeniedHandler;
+import com.benly.global.config.SecurityConfig;
 import com.benly.question.service.QuestionGenerationService;
+import com.benly.rag.model.RagCompany;
+import com.benly.rag.service.RagSessionCreationService;
 import com.benly.session.dto.SessionCreateRequest;
 import com.benly.session.dto.SessionCreateResponse;
 import com.benly.session.service.SessionService;
-import org.junit.jupiter.api.DisplayName;
-import org.springframework.http.MediaType;
+import com.benly.user.entity.UserType;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.BDDMockito.given;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
-@WebMvcTest(SessionController.class)
-public class SessionControllerTest {
+@SpringJUnitConfig(SessionControllerTest.Config.class)
+@WebAppConfiguration
+class SessionControllerTest {
 
-    @MockitoBean
-    private PtSessionRepository ptSessionRepository;
+    @Configuration
+    @EnableWebMvc
+    @EnableWebSecurity
+    @Import({
+            SessionController.class,
+            SecurityConfig.class,
+            JwtAuthenticationEntryPoint.class,
+            JwtAccessDeniedHandler.class,
+            JacksonConfig.class
+    })
+    static class Config {
 
+        @Bean
+        SessionService sessionService() {
+            return mock(SessionService.class);
+        }
+
+        @Bean
+        QuestionGenerationService questionGenerationService() {
+            return mock(QuestionGenerationService.class);
+        }
+
+        @Bean
+        RagSessionCreationService creationService() {
+            return mock(RagSessionCreationService.class);
+        }
+
+        @Bean
+        JwtProvider jwtProvider() {
+            return mock(JwtProvider.class);
+        }
+    }
 
     @Autowired
-    private MockMvc mockMvc;
+    WebApplicationContext context;
 
     @Autowired
-    private ObjectMapper objectMapper;
+    RagSessionCreationService creation;
 
-    @MockitoBean
-    private SessionService sessionService;
+    @Autowired
+    QuestionGenerationService generation;
 
-    @MockitoBean
-    private QuestionGenerationService questionGenerationService;
+    @Autowired
+    JwtProvider jwt;
 
-    @Test
-    @DisplayName("세션 생성 - 성공")
-    void createSession_success() throws Exception {
-        // given: 서비스가 이런 응답을 준다고 가정
-        SessionCreateResponse fakeResponse = SessionCreateResponse.from(101L, "GENERATING");
-        given(sessionService.createSession(anyLong(), any(SessionCreateRequest.class)))
-                .willReturn(fakeResponse);
+    private MockMvc mvc;
 
-        // 요청 body 만들기
-        SessionCreateRequest request = new SessionCreateRequest(
-                "SERVICE", "TECHNICAL", "카카오", "백엔드", "JD내용", 11L
+    @BeforeEach
+    void setup() {
+        reset(
+                creation,
+                generation,
+                jwt
         );
-        String requestJson = objectMapper.writeValueAsString(request);
 
-        // when & then: POST 요청
-        mockMvc.perform(post("/api/v1/sessions")
-                        .param("userId", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestJson))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.sessionId").value(101))
-                .andExpect(jsonPath("$.data.status").value("GENERATING"))
-                .andExpect(jsonPath("$.data.generationStatusUrl")
-                        .value("/api/v1/sessions/101/generation-status"));
+        when(jwt.isValid("member"))
+                .thenReturn(true);
+
+        when(jwt.getUserId("member"))
+                .thenReturn(2L);
+
+        when(jwt.getUserType("member"))
+                .thenReturn(UserType.MEMBER);
+
+        mvc = webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
     }
 
     @Test
-    @DisplayName("세션 생성 - 필수값 누락 시 400")
-    void createSession_missingRequired() throws Exception {
-        // given: companyType 없는 잘못된 요청
-        String invalidJson = """
-                {
-                    "interviewStage": "TECHNICAL"
-                }
-                """;
+    void createsCompanyInterview() throws Exception {
+        when(creation.create(
+                eq(2L),
+                any(SessionCreateRequest.class)
+        )).thenReturn(
+                SessionCreateResponse.from(
+                        101L,
+                        "GENERATING"
+                )
+        );
 
-        // when & then: 검증 실패로 400
-        mockMvc.perform(post("/api/v1/sessions")
-                        .param("userId", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidJson))
-                .andExpect(status().isBadRequest());   // 400
+        mvc.perform(
+                        post("/api/v1/sessions")
+                                .header(
+                                        "Authorization",
+                                        "Bearer member"
+                                )
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                          "companyType": "SERVICE",
+                                          "interviewStage": "TECHNICAL",
+                                          "companyCode": "NAVER",
+                                          "jobRole": "BACKEND",
+                                          "docId": null
+                                        }
+                                        """)
+                )
+                .andExpect(status().isCreated())
+                .andExpect(
+                        jsonPath("$.data.sessionId")
+                                .value(101)
+                );
+
+        var captor = ArgumentCaptor.forClass(
+                SessionCreateRequest.class
+        );
+
+        verify(creation).create(
+                eq(2L),
+                captor.capture()
+        );
+
+        assertEquals(
+                RagCompany.NAVER,
+                captor.getValue().companyCode()
+        );
+
+        verify(generation).generate(
+                101L,
+                null,
+                null
+        );
+    }
+
+    @Test
+    void missingRequiredFieldReturns400() throws Exception {
+        mvc.perform(
+                        post("/api/v1/sessions")
+                                .header(
+                                        "Authorization",
+                                        "Bearer member"
+                                )
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                          "interviewStage": "TECHNICAL"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(
+                creation,
+                generation
+        );
+    }
+
+    @Test
+    void missingAuthenticationReturns401() throws Exception {
+        mvc.perform(
+                        post("/api/v1/sessions")
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                          "companyType": "SERVICE",
+                                          "interviewStage": "TECHNICAL"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(
+                creation,
+                generation
+        );
     }
 }

@@ -9,6 +9,7 @@ import com.benly.question.entity.Answer;
 import com.benly.question.entity.AnswerType;
 import com.benly.question.entity.NextActionType;
 import com.benly.question.entity.Question;
+import com.benly.rag.service.RagInterviewService;
 import com.benly.session.entity.Session;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.mock;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AnswerSkipTest {
 
+    @Mock private RagInterviewService ragInterviewService;
     @Mock private ClaudeClient claudeClient;
     @Mock private WhisperClient whisperClient;
     @Mock private AnswerCommandService answerCommandService;

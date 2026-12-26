@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import com.benly.rag.service.RagInterviewService;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.verify;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class QuestionGenerationServiceTest {
 
+    @Mock private RagInterviewService ragInterviewService;
     @Mock private ClaudeClient claudeClient;
     @Mock private SeedQuestionRepository seedQuestionRepository;
     @Mock private DocumentRepository documentRepository;
@@ -188,5 +190,70 @@ class QuestionGenerationServiceTest {
         verify(claudeClient, never()).generateQuestions(any(), any(), any(), any(), any());
         verify(generationTx, never()).saveQuestions(any(), any(), any());
         verify(generationTx, never()).markFailed(any());
+    }
+
+    @Test
+    void companyReferenceIsPassedToClaude() {
+        started();
+
+        String reference = """
+                {
+                  "companyCode": "NAVER",
+                  "sources": [
+                    {
+                      "chunkId": 31,
+                      "title": "공식 자료",
+                      "content": "공식 서비스 설명"
+                    }
+                  ]
+                }
+                """;
+
+        given(
+                ragInterviewService.prepareForQa(
+                        SESSION_ID,
+                        "TECHNICAL"
+                )
+        ).willReturn(reference);
+
+        given(
+                claudeClient.generateQuestions(
+                        "SERVICE",
+                        "TECHNICAL",
+                        "백엔드",
+                        null,
+                        null,
+                        reference
+                )
+        ).willReturn(FIVE);
+
+        given(
+                generationTx.saveQuestions(
+                        SESSION_ID,
+                        FIVE,
+                        QuestionSourceType.CLAUDE
+                )
+        ).willReturn(true);
+
+        questionGenerationService.generate(
+                SESSION_ID,
+                null,
+                null
+        );
+
+        verify(claudeClient).generateQuestions(
+                "SERVICE",
+                "TECHNICAL",
+                "백엔드",
+                null,
+                null,
+                reference
+        );
+
+        verify(generationTx).saveQuestions(
+                SESSION_ID,
+                FIVE,
+                QuestionSourceType.CLAUDE
+        );
     }
 }
