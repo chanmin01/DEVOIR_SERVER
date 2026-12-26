@@ -10,4 +10,28 @@ public record PtGenerationPlan(
         int mainNumber,
         int followUpNumber,
         String context,
-        PtInterviewProgressResponse existing) {}
+        PtInterviewProgressResponse existing,
+        Long sessionId,
+        Long companyId
+) {
+
+    public PtGenerationPlan(
+            UUID operationToken,
+            int ordinal,
+            int mainNumber,
+            int followUpNumber,
+            String context,
+            PtInterviewProgressResponse existing
+    ) {
+        this(
+                operationToken,
+                ordinal,
+                mainNumber,
+                followUpNumber,
+                context,
+                existing,
+                null,
+                null
+        );
+    }
+}

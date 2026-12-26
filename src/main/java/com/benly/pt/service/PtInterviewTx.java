@@ -91,6 +91,11 @@ public class PtInterviewTx {
         List<PtQuestionTurn> list =
                 ordered(sessionId);
 
+        Long companyId =
+                detail.getTask()
+                        .getCompany()
+                        .getId();
+
         if (detail.getPhase() == PtPhase.COMPLETED
                 || list.stream().anyMatch(
                 turn -> !turn.answered()
@@ -101,7 +106,9 @@ public class PtInterviewTx {
                     0,
                     0,
                     null,
-                    view(detail)
+                    view(detail),
+                    sessionId,
+                    companyId
             );
         }
 
@@ -121,7 +128,8 @@ public class PtInterviewTx {
                 clock.instant()
         );
 
-        int ordinal = list.size() + 1;
+        int ordinal =
+                list.size() + 1;
 
         return new PtGenerationPlan(
                 attempt,
@@ -129,7 +137,9 @@ public class PtInterviewTx {
                 (ordinal - 1) / 3 + 1,
                 (ordinal - 1) % 3,
                 prompt(detail, list),
-                null
+                null,
+                sessionId,
+                companyId
         );
     }
 

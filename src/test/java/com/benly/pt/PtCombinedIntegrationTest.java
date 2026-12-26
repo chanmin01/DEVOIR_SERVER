@@ -373,13 +373,49 @@ class PtCombinedIntegrationTest {
     @Test
     void staleGenerationCannotOverwriteNewAttempt() {
         Long id = ready(userId);
-        var old = tx.prepareNext(userId, id);
-        clock.now = START.plusSeconds(91);
-        var fresh = tx.prepareNext(userId, id);
-        fails(PtErrorCode.OPERATION_EXPIRED, () -> tx.finishGeneration(userId, id, old, "오래된 질문"));
-        tx.abandon(userId, id, old.operationToken());
-        assertEquals("새 질문", tx.finishGeneration(userId, id, fresh, "새 질문").question().content());
-        assertEquals(1, questions.count());
+
+        var old =
+                tx.prepareNext(userId, id);
+
+        clock.now = START.plusSeconds(
+                com.benly.pt.entity.PtOperationKind
+                        .GENERATE_QUESTION
+                        .leaseSeconds() + 1L
+        );
+
+        var fresh =
+                tx.prepareNext(userId, id);
+
+        fails(
+                PtErrorCode.OPERATION_EXPIRED,
+                () -> tx.finishGeneration(
+                        userId,
+                        id,
+                        old,
+                        "오래된 질문"
+                )
+        );
+
+        tx.abandon(
+                userId,
+                id,
+                old.operationToken()
+        );
+
+        assertEquals(
+                "새 질문",
+                tx.finishGeneration(
+                        userId,
+                        id,
+                        fresh,
+                        "새 질문"
+                ).question().content()
+        );
+
+        assertEquals(
+                1,
+                questions.count()
+        );
     }
 
     @Test

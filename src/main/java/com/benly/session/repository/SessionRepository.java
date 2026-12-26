@@ -36,14 +36,19 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     // 대기 기준 시간을 넘긴 세션은 늦게 뜬 워커가 시작 시각을 찍지 못한다
     @Modifying(clearAutomatically = true)
     @Query("""
-            UPDATE Session s SET s.generationStartedAt = :now
+            UPDATE Session s
+               SET s.generationStartedAt = :now
              WHERE s.id = :sessionId
                AND s.status = com.benly.session.entity.SessionStatus.GENERATING
+               AND s.generationStartedAt IS NULL
+               AND s.deletedAt IS NULL
                AND s.createdAt >= :queuedThreshold
             """)
-    int markGenerationStarted(@Param("sessionId") Long sessionId,
-                              @Param("now") LocalDateTime now,
-                              @Param("queuedThreshold") LocalDateTime queuedThreshold);
+    int markGenerationStarted(
+            @Param("sessionId") Long sessionId,
+            @Param("now") LocalDateTime now,
+            @Param("queuedThreshold") LocalDateTime queuedThreshold
+    );
 
     @Modifying(clearAutomatically = true)
     @Query("""
